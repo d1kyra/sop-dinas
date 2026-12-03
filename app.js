@@ -1,4 +1,25 @@
 (() => {
+  // ================= KONFIGURASI SUPABASE =================
+  // Isi dengan Project URL & Anon Key dari Supabase Dashboard -> Settings -> API
+  const SUPABASE_URL = "https://blkmhjiehgrflxndnjnb.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_DJFN0MOF9xJg2FKAO1ElMQ_dc52HGeS";
+
+  const isSupabaseConfigured =
+    SUPABASE_URL.startsWith("http") &&
+    !SUPABASE_URL.includes("ISI_DENGAN") &&
+    !SUPABASE_ANON_KEY.includes("ISI_DENGAN") &&
+    typeof window.supabase !== "undefined";
+
+  const supabaseClient = isSupabaseConfigured
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+  if (!isSupabaseConfigured) {
+    console.warn(
+      "Supabase belum dikonfigurasi di app.js. Menggunakan localStorage sementara."
+    );
+  }
+
   const STORAGE_KEY = "sop_dinas_pangan_data_v1";
   const ADMIN_PASSWORD = "dptph-admin2026";
 
@@ -13,6 +34,7 @@
         "1. Penerimaan surat masuk oleh petugas tata usaha.\n2. Pencatatan pada buku agenda dan disposisi pimpinan.\n3. Pendistribusian surat kepada bidang terkait.\n4. Pengarsipan dokumen secara fisik dan digital.",
       fileName: "SOP_Surat_Masuk_Keluar.pdf",
       fileDataUrl: "",
+      sort_order: 1,
     },
     {
       id: "sop-2",
@@ -24,6 +46,7 @@
         "1. Pelaksana kegiatan menyiapkan berkas SPJ lengkap.\n2. Verifikasi kelengkapan bukti transaksi oleh bendahara pengeluaran.\n3. Pengesahan oleh Pejabat Penatausahaan Keuangan (PPK).\n4. Pengarsipan laporan keuangan.",
       fileName: "SOP_Pengajuan_SPJ.pdf",
       fileDataUrl: "",
+      sort_order: 2,
     },
     {
       id: "sop-3",
@@ -35,10 +58,11 @@
         "1. Pengumpulan usulan program dari masing-masing bidang.\n2. Sinkronisasi dengan target kinerja Dinas Pangan, Tanaman Pangan, dan Hortikultura.\n3. Pembahasan dalam forum perangkat daerah.\n4. Penetapan dokumen Renja final.",
       fileName: "SOP_Penyusunan_Renja.pdf",
       fileDataUrl: "",
+      sort_order: 3,
     },
   ];
 
-  let sops = loadSops();
+  let sops = [];
   let pegawaiCategory = "Semua";
   let pegawaiQuery = "";
   let adminCategory = "Semua";
@@ -87,22 +111,55 @@
   const sopFileInput = document.getElementById("sop-file");
   const sopDescriptionInput = document.getElementById("sop-description");
 
-  // ================= STORAGE =================
-  function loadSops() {
+  // ================= DATABASE (SUPABASE / LOCALSTORAGE FALLBACK) =================
+  function mapFromDb(row) {
+    return {
+      id: row.id,
+      code: row.code,
+      title: row.title,
+      category: row.category,
+      date: row.date,
+      description: row.description,
+      fileName: row.file_name || "",
+      fileDataUrl: row.file_data_url || "",
+      sort_order: row.sort_order ?? 0,
+    };
+  }
+
+  async function fetchSops() {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient
+        .from("sops")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        console.error("Gagal mengambil data dari Supabase:", error);
+        alert("Gagal memuat data dari Supabase: " + error.message);
+        return;
+      }
+      sops = (data || []).map(mapFromDb);
+      return;
+    }
+
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          sops = parsed;
+          return;
+        }
       }
     } catch (err) {
-      console.error("Gagal membaca data SOP:", err);
+      console.error("Gagal membaca localStorage:", err);
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SOPS));
-    return [...DEFAULT_SOPS];
+    sops = [...DEFAULT_SOPS];
   }
 
-  function saveSops() {
+  function saveLocalSops() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sops));
   }
 
@@ -132,7 +189,8 @@
     roleOptions.classList.toggle("hidden");
   });
 
-  btnLoginPegawai.addEventListener("click", () => {
+  btnLoginPegawai.addEventListener("click", async () => {
+    await fetchSops();
     renderPegawai();
     showView("pegawai");
   });
@@ -144,12 +202,13 @@
     adminPasswordInput.focus();
   });
 
-  formAdminLogin.addEventListener("submit", (e) => {
+  formAdminLogin.addEventListener("submit", async (e) => {
     e.preventDefault();
     const password = adminPasswordInput.value.trim();
     if (password === ADMIN_PASSWORD) {
       adminLoginError.classList.add("hidden");
       closeModal("modal-admin-login");
+      await fetchSops();
       renderAdmin();
       showView("admin");
     } else {
@@ -292,20 +351,41 @@
     });
   });
 
-  function moveSop(index, direction) {
+  async function moveSop(index, direction) {
     const target = index + direction;
     if (target < 0 || target >= sops.length) return;
-    const temp = sops[index];
-    sops[index] = sops[target];
-    sops[target] = temp;
-    saveSops();
+
+    const currentItem = sops[index];
+    const targetItem = sops[target];
+    sops[index] = targetItem;
+    sops[target] = currentItem;
+
+    if (supabaseClient) {
+      await Promise.all([
+        supabaseClient.from("sops").update({ sort_order: target }).eq("id", currentItem.id),
+        supabaseClient.from("sops").update({ sort_order: index }).eq("id", targetItem.id),
+      ]);
+      await fetchSops();
+    } else {
+      saveLocalSops();
+    }
     renderAdmin();
   }
 
-  function deleteSop(id) {
+  async function deleteSop(id) {
     if (!confirm("Yakin ingin menghapus file SOP ini?")) return;
-    sops = sops.filter((s) => s.id !== id);
-    saveSops();
+
+    if (supabaseClient) {
+      const { error } = await supabaseClient.from("sops").delete().eq("id", id);
+      if (error) {
+        alert("Gagal menghapus dari Supabase: " + error.message);
+        return;
+      }
+      await fetchSops();
+    } else {
+      sops = sops.filter((s) => s.id !== id);
+      saveLocalSops();
+    }
     renderAdmin();
   }
 
@@ -360,35 +440,68 @@
     const id = sopIdInput.value;
     const file = sopFileInput.files[0];
 
-    const saveRecord = (fileName, fileDataUrl) => {
-      if (id) {
-        const idx = sops.findIndex((s) => s.id === id);
-        if (idx !== -1) {
-          sops[idx] = {
-            ...sops[idx],
-            title: sopTitleInput.value.trim(),
-            category: sopCategoryInput.value,
-            code: sopCodeInput.value.trim(),
-            date: sopDateInput.value,
-            description: sopDescriptionInput.value.trim(),
-            fileName: fileName || sops[idx].fileName,
-            fileDataUrl: fileDataUrl || sops[idx].fileDataUrl,
-          };
+    const saveRecord = async (fileName, fileDataUrl) => {
+      const payload = {
+        title: sopTitleInput.value.trim(),
+        category: sopCategoryInput.value,
+        code: sopCodeInput.value.trim(),
+        date: sopDateInput.value,
+        description: sopDescriptionInput.value.trim(),
+      };
+
+      if (supabaseClient) {
+        if (id) {
+          const existing = sops.find((s) => s.id === id);
+          const { error } = await supabaseClient
+            .from("sops")
+            .update({
+              ...payload,
+              file_name: fileName || (existing ? existing.fileName : ""),
+              file_data_url: fileDataUrl || (existing ? existing.fileDataUrl : ""),
+            })
+            .eq("id", id);
+
+          if (error) {
+            alert("Gagal mengupdate SOP: " + error.message);
+            return;
+          }
+        } else {
+          const { error } = await supabaseClient.from("sops").insert({
+            ...payload,
+            file_name: fileName || "",
+            file_data_url: fileDataUrl || "",
+            sort_order: sops.length,
+          });
+
+          if (error) {
+            alert("Gagal menyimpan SOP ke Supabase: " + error.message);
+            return;
+          }
         }
+        await fetchSops();
       } else {
-        sops.push({
-          id: "sop-" + Date.now(),
-          title: sopTitleInput.value.trim(),
-          category: sopCategoryInput.value,
-          code: sopCodeInput.value.trim(),
-          date: sopDateInput.value,
-          description: sopDescriptionInput.value.trim(),
-          fileName: fileName || "",
-          fileDataUrl: fileDataUrl || "",
-        });
+        if (id) {
+          const idx = sops.findIndex((s) => s.id === id);
+          if (idx !== -1) {
+            sops[idx] = {
+              ...sops[idx],
+              ...payload,
+              fileName: fileName || sops[idx].fileName,
+              fileDataUrl: fileDataUrl || sops[idx].fileDataUrl,
+            };
+          }
+        } else {
+          sops.push({
+            id: "sop-" + Date.now(),
+            ...payload,
+            fileName: fileName || "",
+            fileDataUrl: fileDataUrl || "",
+            sort_order: sops.length,
+          });
+        }
+        saveLocalSops();
       }
 
-      saveSops();
       closeModal("modal-sop-form");
       renderAdmin();
     };
