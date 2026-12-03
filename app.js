@@ -1,0 +1,413 @@
+(() => {
+  const STORAGE_KEY = "sop_dinas_pangan_data_v1";
+  const ADMIN_PASSWORD = "dptph-admin2026";
+
+  const DEFAULT_SOPS = [
+    {
+      id: "sop-1",
+      code: "SOP/UM/001",
+      title: "SOP Pengelolaan Surat Masuk dan Keluar",
+      category: "Umum",
+      date: "2026-01-15",
+      description:
+        "1. Penerimaan surat masuk oleh petugas tata usaha.\n2. Pencatatan pada buku agenda dan disposisi pimpinan.\n3. Pendistribusian surat kepada bidang terkait.\n4. Pengarsipan dokumen secara fisik dan digital.",
+      fileName: "SOP_Surat_Masuk_Keluar.pdf",
+      fileDataUrl: "",
+    },
+    {
+      id: "sop-2",
+      code: "SOP/KEU/002",
+      title: "SOP Pengajuan dan Pertanggungjawaban SPJ",
+      category: "Keuangan",
+      date: "2026-02-03",
+      description:
+        "1. Pelaksana kegiatan menyiapkan berkas SPJ lengkap.\n2. Verifikasi kelengkapan bukti transaksi oleh bendahara pengeluaran.\n3. Pengesahan oleh Pejabat Penatausahaan Keuangan (PPK).\n4. Pengarsipan laporan keuangan.",
+      fileName: "SOP_Pengajuan_SPJ.pdf",
+      fileDataUrl: "",
+    },
+    {
+      id: "sop-3",
+      code: "SOP/REN/003",
+      title: "SOP Penyusunan Rencana Kerja Tahunan (Renja)",
+      category: "Perencanaan",
+      date: "2026-02-20",
+      description:
+        "1. Pengumpulan usulan program dari masing-masing bidang.\n2. Sinkronisasi dengan target kinerja Dinas Pangan, Tanaman Pangan, dan Hortikultura.\n3. Pembahasan dalam forum perangkat daerah.\n4. Penetapan dokumen Renja final.",
+      fileName: "SOP_Penyusunan_Renja.pdf",
+      fileDataUrl: "",
+    },
+  ];
+
+  let sops = loadSops();
+  let pegawaiCategory = "Semua";
+  let pegawaiQuery = "";
+  let adminCategory = "Semua";
+  let adminQuery = "";
+
+  // DOM Elements
+  const views = {
+    login: document.getElementById("login-view"),
+    pegawai: document.getElementById("pegawai-view"),
+    admin: document.getElementById("admin-view"),
+  };
+
+  const btnMasukToggle = document.getElementById("btn-masuk-toggle");
+  const roleOptions = document.getElementById("role-options");
+  const btnLoginPegawai = document.getElementById("btn-login-pegawai");
+  const btnLoginAdmin = document.getElementById("btn-login-admin");
+  const btnLogoutPegawai = document.getElementById("btn-logout-pegawai");
+  const btnLogoutAdmin = document.getElementById("btn-logout-admin");
+
+  const formAdminLogin = document.getElementById("form-admin-login");
+  const adminUsernameInput = document.getElementById("admin-username");
+  const adminPasswordInput = document.getElementById("admin-password");
+  const adminLoginError = document.getElementById("admin-login-error");
+
+  const pegawaiSearch = document.getElementById("pegawai-search");
+  const pegawaiSopList = document.getElementById("pegawai-sop-list");
+  const pegawaiEmpty = document.getElementById("pegawai-empty");
+
+  const adminSearch = document.getElementById("admin-search");
+  const adminSopTbody = document.getElementById("admin-sop-tbody");
+  const adminEmpty = document.getElementById("admin-empty");
+  const btnOpenAddModal = document.getElementById("btn-open-add-modal");
+
+  const statTotal = document.getElementById("stat-total");
+  const statUmum = document.getElementById("stat-umum");
+  const statKeuangan = document.getElementById("stat-keuangan");
+  const statPerencanaan = document.getElementById("stat-perencanaan");
+
+  const formSop = document.getElementById("form-sop");
+  const formModalTitle = document.getElementById("form-modal-title");
+  const sopIdInput = document.getElementById("sop-id");
+  const sopTitleInput = document.getElementById("sop-title");
+  const sopCategoryInput = document.getElementById("sop-category");
+  const sopCodeInput = document.getElementById("sop-code");
+  const sopDateInput = document.getElementById("sop-date");
+  const sopFileInput = document.getElementById("sop-file");
+  const sopDescriptionInput = document.getElementById("sop-description");
+
+  // ================= STORAGE =================
+  function loadSops() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (err) {
+      console.error("Gagal membaca data SOP:", err);
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SOPS));
+    return [...DEFAULT_SOPS];
+  }
+
+  function saveSops() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sops));
+  }
+
+  // ================= NAVIGATION & MODALS =================
+  function showView(name) {
+    Object.values(views).forEach((v) => v.classList.remove("active"));
+    views[name].classList.add("active");
+    window.scrollTo(0, 0);
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.remove("hidden");
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add("hidden");
+  }
+
+  document.querySelectorAll("[data-close]").forEach((el) => {
+    el.addEventListener("click", () => {
+      closeModal(el.getAttribute("data-close"));
+    });
+  });
+
+  // ================= LOGIN FLOW =================
+  btnMasukToggle.addEventListener("click", () => {
+    roleOptions.classList.toggle("hidden");
+  });
+
+  btnLoginPegawai.addEventListener("click", () => {
+    renderPegawai();
+    showView("pegawai");
+  });
+
+  btnLoginAdmin.addEventListener("click", () => {
+    adminLoginError.classList.add("hidden");
+    adminPasswordInput.value = "";
+    openModal("modal-admin-login");
+    adminPasswordInput.focus();
+  });
+
+  formAdminLogin.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const password = adminPasswordInput.value.trim();
+    if (password === ADMIN_PASSWORD) {
+      adminLoginError.classList.add("hidden");
+      closeModal("modal-admin-login");
+      renderAdmin();
+      showView("admin");
+    } else {
+      adminLoginError.textContent = "Password salah. Silakan coba lagi.";
+      adminLoginError.classList.remove("hidden");
+    }
+  });
+
+  function logout() {
+    roleOptions.classList.add("hidden");
+    adminUsernameInput.value = "";
+    adminPasswordInput.value = "";
+    showView("login");
+  }
+
+  btnLogoutPegawai.addEventListener("click", logout);
+  btnLogoutAdmin.addEventListener("click", logout);
+
+  // ================= FILTERING =================
+  function filterSops(category, query) {
+    const q = query.trim().toLowerCase();
+    return sops.filter((item) => {
+      const matchCat = category === "Semua" || item.category === category;
+      const matchQuery =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.code.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q);
+      return matchCat && matchQuery;
+    });
+  }
+
+  // ================= PEGAWAI VIEW =================
+  function renderPegawai() {
+    const filtered = filterSops(pegawaiCategory, pegawaiQuery);
+    pegawaiSopList.innerHTML = "";
+
+    if (filtered.length === 0) {
+      pegawaiEmpty.classList.remove("hidden");
+      return;
+    }
+
+    pegawaiEmpty.classList.add("hidden");
+    filtered.forEach((sop) => {
+      const card = document.createElement("article");
+      card.className = "sop-card";
+      card.tabIndex = 0;
+      card.innerHTML = `
+        <div class="sop-card-top">
+          <span class="badge">${escapeHtml(sop.category)}</span>
+          <span class="sop-code">${escapeHtml(sop.code)}</span>
+        </div>
+        <h3>${escapeHtml(sop.title)}</h3>
+        <p>${escapeHtml(sop.description)}</p>
+        <div class="sop-card-footer">Klik untuk lihat detail</div>
+      `;
+      card.addEventListener("click", () => openSopDetail(sop));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openSopDetail(sop);
+        }
+      });
+      pegawaiSopList.appendChild(card);
+    });
+  }
+
+  pegawaiSearch.addEventListener("input", (e) => {
+    pegawaiQuery = e.target.value;
+    renderPegawai();
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      pegawaiCategory = btn.dataset.category;
+      renderPegawai();
+    });
+  });
+
+  // ================= ADMIN VIEW =================
+  function renderAdmin() {
+    statTotal.textContent = sops.length;
+    statUmum.textContent = sops.filter((s) => s.category === "Umum").length;
+    statKeuangan.textContent = sops.filter((s) => s.category === "Keuangan").length;
+    statPerencanaan.textContent = sops.filter((s) => s.category === "Perencanaan").length;
+
+    const filtered = filterSops(adminCategory, adminQuery);
+    adminSopTbody.innerHTML = "";
+
+    if (filtered.length === 0) {
+      adminEmpty.classList.remove("hidden");
+      return;
+    }
+
+    adminEmpty.classList.add("hidden");
+    filtered.forEach((sop) => {
+      const globalIndex = sops.findIndex((s) => s.id === sop.id);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${globalIndex + 1}</td>
+        <td>${escapeHtml(sop.code)}</td>
+        <td>
+          <button type="button" class="sop-title-link" data-action="detail">${escapeHtml(sop.title)}</button>
+        </td>
+        <td><span class="badge">${escapeHtml(sop.category)}</span></td>
+        <td>${escapeHtml(sop.date)}</td>
+        <td>
+          <div class="action-group">
+            <button type="button" class="btn btn-outline btn-sm" data-action="up" ${globalIndex === 0 ? "disabled" : ""}>Naik</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="down" ${globalIndex === sops.length - 1 ? "disabled" : ""}>Turun</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="edit">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" data-action="delete">Hapus</button>
+          </div>
+        </td>
+      `;
+
+      tr.querySelector('[data-action="detail"]').addEventListener("click", () => openSopDetail(sop));
+      tr.querySelector('[data-action="up"]').addEventListener("click", () => moveSop(globalIndex, -1));
+      tr.querySelector('[data-action="down"]').addEventListener("click", () => moveSop(globalIndex, 1));
+      tr.querySelector('[data-action="edit"]').addEventListener("click", () => openEditSop(sop));
+      tr.querySelector('[data-action="delete"]').addEventListener("click", () => deleteSop(sop.id));
+
+      adminSopTbody.appendChild(tr);
+    });
+  }
+
+  adminSearch.addEventListener("input", (e) => {
+    adminQuery = e.target.value;
+    renderAdmin();
+  });
+
+  document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".admin-tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      adminCategory = btn.dataset.category;
+      renderAdmin();
+    });
+  });
+
+  function moveSop(index, direction) {
+    const target = index + direction;
+    if (target < 0 || target >= sops.length) return;
+    const temp = sops[index];
+    sops[index] = sops[target];
+    sops[target] = temp;
+    saveSops();
+    renderAdmin();
+  }
+
+  function deleteSop(id) {
+    if (!confirm("Yakin ingin menghapus file SOP ini?")) return;
+    sops = sops.filter((s) => s.id !== id);
+    saveSops();
+    renderAdmin();
+  }
+
+  // ================= POP-UP DETAIL FILE SOP =================
+  function openSopDetail(sop) {
+    document.getElementById("detail-category").textContent = sop.category;
+    document.getElementById("detail-title").textContent = sop.title;
+    document.getElementById("detail-code").textContent = sop.code;
+    document.getElementById("detail-date").textContent = sop.date;
+    document.getElementById("detail-filename").textContent = sop.fileName || "Tidak ada lampiran file";
+    document.getElementById("detail-description").textContent = sop.description;
+
+    const previewBox = document.getElementById("detail-file-preview");
+    const fileInfo = document.getElementById("detail-file-info");
+    const downloadLink = document.getElementById("detail-download-link");
+
+    if (sop.fileDataUrl) {
+      fileInfo.textContent = `Lampiran: ${sop.fileName}`;
+      downloadLink.href = sop.fileDataUrl;
+      downloadLink.setAttribute("download", sop.fileName || "dokumen-sop");
+      previewBox.classList.remove("hidden");
+    } else {
+      previewBox.classList.add("hidden");
+    }
+
+    openModal("modal-sop-detail");
+  }
+
+  // ================= TAMBAH / EDIT SOP =================
+  btnOpenAddModal.addEventListener("click", () => {
+    formModalTitle.textContent = "Tambah File SOP Baru";
+    formSop.reset();
+    sopIdInput.value = "";
+    sopDateInput.value = new Date().toISOString().split("T")[0];
+    openModal("modal-sop-form");
+  });
+
+  function openEditSop(sop) {
+    formModalTitle.textContent = "Edit File SOP";
+    sopIdInput.value = sop.id;
+    sopTitleInput.value = sop.title;
+    sopCategoryInput.value = sop.category;
+    sopCodeInput.value = sop.code;
+    sopDateInput.value = sop.date;
+    sopDescriptionInput.value = sop.description;
+    sopFileInput.value = "";
+    openModal("modal-sop-form");
+  }
+
+  formSop.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = sopIdInput.value;
+    const file = sopFileInput.files[0];
+
+    const saveRecord = (fileName, fileDataUrl) => {
+      if (id) {
+        const idx = sops.findIndex((s) => s.id === id);
+        if (idx !== -1) {
+          sops[idx] = {
+            ...sops[idx],
+            title: sopTitleInput.value.trim(),
+            category: sopCategoryInput.value,
+            code: sopCodeInput.value.trim(),
+            date: sopDateInput.value,
+            description: sopDescriptionInput.value.trim(),
+            fileName: fileName || sops[idx].fileName,
+            fileDataUrl: fileDataUrl || sops[idx].fileDataUrl,
+          };
+        }
+      } else {
+        sops.push({
+          id: "sop-" + Date.now(),
+          title: sopTitleInput.value.trim(),
+          category: sopCategoryInput.value,
+          code: sopCodeInput.value.trim(),
+          date: sopDateInput.value,
+          description: sopDescriptionInput.value.trim(),
+          fileName: fileName || "",
+          fileDataUrl: fileDataUrl || "",
+        });
+      }
+
+      saveSops();
+      closeModal("modal-sop-form");
+      renderAdmin();
+    };
+
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => saveRecord(file.name, reader.result);
+      reader.readAsDataURL(file);
+    } else {
+      saveRecord("", "");
+    }
+  });
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+})();

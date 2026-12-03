@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOP Dinas Pangan</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ================= LANDING / LOGIN PAGE ================= -->
+  <main id="login-view" class="view active">
+    <div class="login-card">
+      <div class="briefcase-wrapper" aria-hidden="true">
+        <svg class="briefcase-svg" viewBox="0 0 120 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="40" y="10" width="40" height="16" rx="4" stroke="#256451" stroke-width="5" fill="none" />
+          <rect x="10" y="24" width="100" height="66" rx="10" fill="#256451" />
+          <path d="M10 46H110" stroke="#ffffff" stroke-width="3" />
+          <rect x="50" y="40" width="20" height="14" rx="3" fill="#ffffff" />
+          <rect x="55" y="44" width="10" height="6" rx="1" fill="#256451" />
+        </svg>
+      </div>
+      <div class="login-kicker">Portal internal</div>
+
+      <h1 class="login-title">SOP Dinas Pangan, Tanaman Pangan, dan Hortikultura</h1>
+      <p class="login-subtitle">Sistem Informasi Standar Operasional Prosedur</p>
+
+      <div class="login-actions">
+        <button id="btn-masuk-toggle" class="btn btn-primary btn-full" type="button">
+          Masuk
+        </button>
+
+        <div id="role-options" class="role-options hidden">
+          <p class="role-prompt">Pilih jenis akses:</p>
+          <div class="role-buttons">
+            <button id="btn-login-pegawai" class="btn btn-outline btn-full" type="button">
+              Masuk sebagai Pegawai
+            </button>
+            <button id="btn-login-admin" class="btn btn-primary btn-full" type="button">
+              Masuk sebagai Admin
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= DASHBOARD PEGAWAI ================= -->
+  <section id="pegawai-view" class="view">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-name">SOP Dinas Pangan</span>
+          <span class="role-badge">Pegawai</span>
+        </div>
+        <button id="btn-logout-pegawai" class="btn btn-outline btn-sm" type="button">Keluar</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="page-header">
+        <h2>Daftar Standar Operasional Prosedur</h2>
+        <p>Klik pada file SOP untuk melihat detail dokumen.</p>
+      </div>
+
+      <div class="controls-bar">
+        <div class="search-box">
+          <input
+            type="text"
+            id="pegawai-search"
+            placeholder="Cari judul, nomor, atau keterangan SOP..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="category-tabs" role="tablist" aria-label="Kategori SOP">
+          <button class="tab-btn active" data-category="Semua" type="button">Semua</button>
+          <button class="tab-btn" data-category="Umum" type="button">Umum</button>
+          <button class="tab-btn" data-category="Keuangan" type="button">Keuangan</button>
+          <button class="tab-btn" data-category="Perencanaan" type="button">Perencanaan</button>
+        </div>
+      </div>
+
+      <div id="pegawai-sop-list" class="sop-grid"></div>
+      <div id="pegawai-empty" class="empty-state hidden">
+        Tidak ada file SOP yang sesuai dengan pencarian atau kategori.
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DASHBOARD ADMIN ================= -->
+  <section id="admin-view" class="view">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-name">SOP Dinas Pangan</span>
+          <span class="role-badge">Admin</span>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-open-add-modal" class="btn btn-primary btn-sm" type="button">Tambah SOP</button>
+          <button id="btn-logout-admin" class="btn btn-outline btn-sm" type="button">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="page-header">
+        <h2>Kelola &amp; Pantau File SOP</h2>
+        <p>Tambahkan data baru, susun urutan file, dan pantau keseluruhan SOP yang tersedia.</p>
+      </div>
+
+      <!-- Ringkasan Pemantauan -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Total File SOP</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Umum</span>
+          <strong id="stat-umum" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Keuangan</span>
+          <strong id="stat-keuangan" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Perencanaan</span>
+          <strong id="stat-perencanaan" class="stat-value">0</strong>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="search-box">
+          <input
+            type="text"
+            id="admin-search"
+            placeholder="Cari file SOP..."
+            autocomplete="off"
+          />
+        </div>
+        <div class="category-tabs" role="tablist" aria-label="Filter Kategori Admin">
+          <button class="admin-tab-btn active" data-category="Semua" type="button">Semua</button>
+          <button class="admin-tab-btn" data-category="Umum" type="button">Umum</button>
+          <button class="admin-tab-btn" data-category="Keuangan" type="button">Keuangan</button>
+          <button class="admin-tab-btn" data-category="Perencanaan" type="button">Perencanaan</button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="sop-table">
+          <thead>
+            <tr>
+              <th>Urutan</th>
+              <th>Kode / Nomor</th>
+              <th>Judul SOP</th>
+              <th>Kategori</th>
+              <th>Tanggal</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="admin-sop-tbody"></tbody>
+        </table>
+      </div>
+      <div id="admin-empty" class="empty-state hidden">
+        Belum ada file SOP. Klik "+ Tambah SOP" untuk menambahkan data baru.
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MODAL LOGIN ADMIN ================= -->
+  <div id="modal-admin-login" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-admin-login-title">
+    <div class="modal-backdrop" data-close="modal-admin-login"></div>
+    <div class="modal-content modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-admin-login-title">Login Admin</h3>
+        <button class="modal-close" type="button" data-close="modal-admin-login" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="form-admin-login" class="modal-body">
+        <div class="form-group">
+          <label for="admin-username">Username</label>
+          <input type="text" id="admin-username" placeholder="Masukkan username (opsional / admin)" />
+        </div>
+        <div class="form-group">
+          <label for="admin-password">Password</label>
+          <input type="password" id="admin-password" placeholder="Masukkan password admin" required />
+        </div>
+        <p id="admin-login-error" class="error-text hidden"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-admin-login">Batal</button>
+          <button type="submit" class="btn btn-primary">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL POP-UP DETAIL FILE SOP ================= -->
+  <div id="modal-sop-detail" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-backdrop" data-close="modal-sop-detail"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span id="detail-category" class="badge">Kategori</span>
+          <h3 id="detail-title">Judul SOP</h3>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-sop-detail" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="detail-meta">
+          <div><strong>Nomor SOP:</strong> <span id="detail-code">-</span></div>
+          <div><strong>Tanggal:</strong> <span id="detail-date">-</span></div>
+          <div><strong>Nama File:</strong> <span id="detail-filename">-</span></div>
+        </div>
+        <div class="detail-section">
+          <h4>Ringkasan / Prosedur</h4>
+          <p id="detail-description">-</p>
+        </div>
+        <div id="detail-file-preview" class="detail-file-box hidden">
+          <p id="detail-file-info"></p>
+          <a id="detail-download-link" class="btn btn-primary btn-sm" download>Unduh File</a>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modal-sop-detail">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL TAMBAH / EDIT SOP (ADMIN) ================= -->
+  <div id="modal-sop-form" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="form-modal-title">
+    <div class="modal-backdrop" data-close="modal-sop-form"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="form-modal-title">Tambah File SOP Baru</h3>
+        <button class="modal-close" type="button" data-close="modal-sop-form" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="form-sop" class="modal-body">
+        <input type="hidden" id="sop-id" />
+        <div class="form-group">
+          <label for="sop-title">Judul SOP *</label>
+          <input type="text" id="sop-title" required placeholder="Contoh: SOP Pengajuan Surat Tugas" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sop-category">Kategori *</label>
+            <select id="sop-category" required>
+              <option value="Umum">Umum</option>
+              <option value="Keuangan">Keuangan</option>
+              <option value="Perencanaan">Perencanaan</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sop-code">Nomor / Kode SOP *</label>
+            <input type="text" id="sop-code" required placeholder="Contoh: SOP/UM/001" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sop-date">Tanggal *</label>
+            <input type="date" id="sop-date" required />
+          </div>
+          <div class="form-group">
+            <label for="sop-file">Unggah File (PDF / Dokumen)</label>
+            <input type="file" id="sop-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="sop-description">Ringkasan / Keterangan Prosedur *</label>
+          <textarea id="sop-description" rows="4" required placeholder="Tuliskan ringkasan atau langkah-langkah utama SOP..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-sop-form">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
