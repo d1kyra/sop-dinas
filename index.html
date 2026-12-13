@@ -194,7 +194,7 @@
   <!-- ================= MODAL POP-UP DETAIL FILE SOP ================= -->
   <div id="modal-sop-detail" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <div class="modal-backdrop" data-close="modal-sop-detail"></div>
-    <div class="modal-content">
+    <div class="modal-content modal-lg">
       <div class="modal-header">
         <div>
           <span id="detail-category" class="badge">Kategori</span>
@@ -214,9 +214,16 @@
         <div id="detail-file-preview" class="detail-file-box hidden">
           <div class="detail-file-header">
             <p id="detail-file-info"></p>
-            <a id="detail-download-link" class="btn btn-primary btn-sm" download>Unduh File</a>
+            <div class="detail-file-actions">
+              <a id="detail-open-link" class="btn btn-outline btn-sm hidden" target="_blank" rel="noopener">Buka Tab Baru</a>
+              <a id="detail-download-link" class="btn btn-primary btn-sm" download>Unduh File</a>
+            </div>
           </div>
           <iframe id="detail-file-iframe" class="detail-iframe hidden" title="Preview Dokumen SOP"></iframe>
+          <img id="detail-file-image" class="detail-image hidden" alt="Preview Gambar SOP" />
+          <p id="detail-file-fallback" class="detail-fallback hidden">
+            Pratinjau langsung hanya tersedia untuk file PDF, gambar, dan teks. Silakan klik Unduh File untuk membuka dokumen ini.
+          </p>
         </div>
       </div>
       <div class="modal-footer">
@@ -244,12 +251,12 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="sop-file">Unggah File (PDF / Dokumen) *</label>
-          <input type="file" id="sop-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt" />
+          <label for="sop-file">Unggah File (PDF / Dokumen / Gambar) *</label>
+          <input type="file" id="sop-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp" />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="modal-sop-form">Batal</button>
-          <button type="submit" class="btn btn-primary">Simpan</button>
+          <button id="btn-save-sop" type="submit" class="btn btn-primary">Simpan</button>
         </div>
       </form>
     </div>

@@ -106,6 +106,48 @@
   const sopIdInput = document.getElementById("sop-id");
   const sopCategoryInput = document.getElementById("sop-category");
   const sopFileInput = document.getElementById("sop-file");
+  const btnSaveSop = document.getElementById("btn-save-sop");
+
+  let activeBlobUrl = null;
+
+  function revokeActiveBlobUrl() {
+    if (activeBlobUrl) {
+      URL.revokeObjectURL(activeBlobUrl);
+      activeBlobUrl = null;
+    }
+  }
+
+  function dataUrlToBlobUrl(dataUrl, fileName) {
+    try {
+      const parts = dataUrl.split(",");
+      if (parts.length < 2) return "";
+      const meta = parts[0];
+      const base64 = parts[1];
+      const mimeMatch = meta.match(/data:([^;]+);/i);
+      let mimeType = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+
+      const lowerName = (fileName || "").toLowerCase();
+      if (mimeType === "application/octet-stream" || !mimeType) {
+        if (lowerName.endsWith(".pdf")) mimeType = "application/pdf";
+        else if (lowerName.endsWith(".png")) mimeType = "image/png";
+        else if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) mimeType = "image/jpeg";
+        else if (lowerName.endsWith(".webp")) mimeType = "image/webp";
+        else if (lowerName.endsWith(".txt")) mimeType = "text/plain";
+      }
+
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: mimeType });
+      return URL.createObjectURL(blob);
+    } catch (err) {
+      console.error("Gagal memproses file preview:", err);
+      return "";
+    }
+  }
 
   // ================= DATABASE (SUPABASE / LOCALSTORAGE FALLBACK) =================
   function mapFromDb(row) {
@@ -171,6 +213,13 @@
   }
 
   function closeModal(id) {
+    if (id === "modal-sop-detail") {
+      const fileIframe = document.getElementById("detail-file-iframe");
+      const fileImage = document.getElementById("detail-file-image");
+      if (fileIframe) fileIframe.src = "";
+      if (fileImage) fileImage.src = "";
+      revokeActiveBlobUrl();
+    }
     document.getElementById(id).classList.add("hidden");
   }
 
@@ -186,6 +235,12 @@
   });
 
   btnLoginPegawai.addEventListener("click", async () => {
+    pegawaiCategory = "Semua";
+    pegawaiQuery = "";
+    pegawaiSearch.value = "";
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.category === "Semua");
+    });
     await fetchSops();
     renderPegawai();
     showView("pegawai");
@@ -204,6 +259,12 @@
     if (password === ADMIN_PASSWORD) {
       adminLoginError.classList.add("hidden");
       closeModal("modal-admin-login");
+      adminCategory = "Semua";
+      adminQuery = "";
+      adminSearch.value = "";
+      document.querySelectorAll(".admin-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.category === "Semua");
+      });
       await fetchSops();
       renderAdmin();
       showView("admin");
@@ -305,13 +366,13 @@
       const globalIndex = sops.findIndex((s) => s.id === sop.id);
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td>${globalIndex + 1}</td>
-        <td>
+        <td data-label="Urutan">${globalIndex + 1}</td>
+        <td data-label="Judul SOP">
           <button type="button" class="sop-title-link" data-action="detail">${escapeHtml(sop.title)}</button>
         </td>
-        <td><span class="badge">${escapeHtml(sop.category)}</span></td>
-        <td>${escapeHtml(sop.date)}</td>
-        <td>
+        <td data-label="Kategori"><span class="badge">${escapeHtml(sop.category)}</span></td>
+        <td data-label="Tanggal">${escapeHtml(sop.date)}</td>
+        <td data-label="Aksi">
           <div class="action-group">
             <button type="button" class="btn btn-outline btn-sm" data-action="up" ${globalIndex === 0 ? "disabled" : ""}>Naik</button>
             <button type="button" class="btn btn-outline btn-sm" data-action="down" ${globalIndex === sops.length - 1 ? "disabled" : ""}>Turun</button>
@@ -398,6 +459,7 @@
 
   // ================= POP-UP DETAIL FILE SOP =================
   function openSopDetail(sop) {
+    revokeActiveBlobUrl();
     document.getElementById("detail-category").textContent = sop.category;
     document.getElementById("detail-title").textContent = sop.title;
     document.getElementById("detail-date").textContent = sop.date;
@@ -406,31 +468,51 @@
 
     const previewBox = document.getElementById("detail-file-preview");
     const fileInfo = document.getElementById("detail-file-info");
+    const openLink = document.getElementById("detail-open-link");
     const downloadLink = document.getElementById("detail-download-link");
     const fileIframe = document.getElementById("detail-file-iframe");
+    const fileImage = document.getElementById("detail-file-image");
+    const fileFallback = document.getElementById("detail-file-fallback");
+
+    fileIframe.src = "";
+    fileIframe.classList.add("hidden");
+    fileImage.src = "";
+    fileImage.classList.add("hidden");
+    fileFallback.classList.add("hidden");
+    openLink.classList.add("hidden");
 
     if (sop.fileDataUrl) {
-      fileInfo.textContent = `Lampiran: ${sop.fileName}`;
-      downloadLink.href = sop.fileDataUrl;
+      fileInfo.textContent = `Lampiran: ${sop.fileName || "dokumen-sop"}`;
+      const blobUrl = dataUrlToBlobUrl(sop.fileDataUrl, sop.fileName);
+      const fileUrl = blobUrl || sop.fileDataUrl;
+      if (blobUrl) activeBlobUrl = blobUrl;
+
+      downloadLink.href = fileUrl;
       downloadLink.setAttribute("download", sop.fileName || "dokumen-sop");
+      openLink.href = fileUrl;
+      openLink.classList.remove("hidden");
 
-      const isPreviewable =
-        sop.fileDataUrl.startsWith("data:application/pdf") ||
+      const lowerName = (sop.fileName || "").toLowerCase();
+      const isPdf =
+        sop.fileDataUrl.startsWith("data:application/pdf") || lowerName.endsWith(".pdf");
+      const isImage =
         sop.fileDataUrl.startsWith("data:image/") ||
-        sop.fileDataUrl.startsWith("data:text/");
+        /\.(png|jpe?g|gif|webp)$/i.test(lowerName);
+      const isText =
+        sop.fileDataUrl.startsWith("data:text/") || lowerName.endsWith(".txt");
 
-      if (isPreviewable) {
-        fileIframe.src = sop.fileDataUrl;
+      if (isImage) {
+        fileImage.src = fileUrl;
+        fileImage.classList.remove("hidden");
+      } else if (isPdf || isText) {
+        fileIframe.src = fileUrl;
         fileIframe.classList.remove("hidden");
       } else {
-        fileIframe.src = "";
-        fileIframe.classList.add("hidden");
+        fileFallback.classList.remove("hidden");
       }
 
       previewBox.classList.remove("hidden");
     } else {
-      fileIframe.src = "";
-      fileIframe.classList.add("hidden");
       previewBox.classList.add("hidden");
     }
 
@@ -466,81 +548,93 @@
     }
 
     const saveRecord = async (fileName, fileDataUrl) => {
-      const existing = id ? sops.find((s) => s.id === id) : null;
-      const finalFileName = fileName || (existing ? existing.fileName : "");
-      const baseTitle = finalFileName
-        ? finalFileName.replace(/\.[^/.]+$/, "")
-        : "Dokumen SOP";
-      const today = new Date().toISOString().split("T")[0];
+      try {
+        const existing = id ? sops.find((s) => s.id === id) : null;
+        const finalFileName = fileName || (existing ? existing.fileName : "");
+        const baseTitle = finalFileName
+          ? finalFileName.replace(/\.[^/.]+$/, "")
+          : "Dokumen SOP";
+        const today = new Date().toISOString().split("T")[0];
 
-      const payload = {
-        title: baseTitle,
-        category: sopCategoryInput.value,
-        code: existing ? existing.code : `SOP/${sopCategoryInput.value.slice(0, 3).toUpperCase()}/${String(sops.length + 1).padStart(3, "0")}`,
-        date: existing ? existing.date : today,
-        description: `Dokumen SOP: ${finalFileName || baseTitle}`,
-      };
+        const payload = {
+          title: baseTitle,
+          category: sopCategoryInput.value,
+          code: existing ? existing.code : `SOP/${sopCategoryInput.value.slice(0, 3).toUpperCase()}/${String(sops.length + 1).padStart(3, "0")}`,
+          date: existing ? existing.date : today,
+          description: `Dokumen SOP: ${finalFileName || baseTitle}`,
+        };
 
-      if (supabaseClient) {
-        if (id) {
-          const existing = sops.find((s) => s.id === id);
-          const { error } = await supabaseClient
-            .from("sops")
-            .update({
+        if (supabaseClient) {
+          if (id) {
+            const { error } = await supabaseClient
+              .from("sops")
+              .update({
+                ...payload,
+                file_name: fileName || (existing ? existing.fileName : ""),
+                file_data_url: fileDataUrl || (existing ? existing.fileDataUrl : ""),
+              })
+              .eq("id", id);
+
+            if (error) {
+              alert("Gagal mengupdate SOP: " + error.message);
+              return;
+            }
+          } else {
+            const { error } = await supabaseClient.from("sops").insert({
               ...payload,
-              file_name: fileName || (existing ? existing.fileName : ""),
-              file_data_url: fileDataUrl || (existing ? existing.fileDataUrl : ""),
-            })
-            .eq("id", id);
+              file_name: fileName || "",
+              file_data_url: fileDataUrl || "",
+              sort_order: sops.length,
+            });
 
-          if (error) {
-            alert("Gagal mengupdate SOP: " + error.message);
-            return;
+            if (error) {
+              alert("Gagal menyimpan SOP ke Supabase: " + error.message);
+              return;
+            }
           }
+          await fetchSops();
         } else {
-          const { error } = await supabaseClient.from("sops").insert({
-            ...payload,
-            file_name: fileName || "",
-            file_data_url: fileDataUrl || "",
-            sort_order: sops.length,
-          });
-
-          if (error) {
-            alert("Gagal menyimpan SOP ke Supabase: " + error.message);
-            return;
-          }
-        }
-        await fetchSops();
-      } else {
-        if (id) {
-          const idx = sops.findIndex((s) => s.id === id);
-          if (idx !== -1) {
-            sops[idx] = {
-              ...sops[idx],
+          if (id) {
+            const idx = sops.findIndex((s) => s.id === id);
+            if (idx !== -1) {
+              sops[idx] = {
+                ...sops[idx],
+                ...payload,
+                fileName: fileName || sops[idx].fileName,
+                fileDataUrl: fileDataUrl || sops[idx].fileDataUrl,
+              };
+            }
+          } else {
+            sops.push({
+              id: "sop-" + Date.now(),
               ...payload,
-              fileName: fileName || sops[idx].fileName,
-              fileDataUrl: fileDataUrl || sops[idx].fileDataUrl,
-            };
+              fileName: fileName || "",
+              fileDataUrl: fileDataUrl || "",
+              sort_order: sops.length,
+            });
           }
-        } else {
-          sops.push({
-            id: "sop-" + Date.now(),
-            ...payload,
-            fileName: fileName || "",
-            fileDataUrl: fileDataUrl || "",
-            sort_order: sops.length,
-          });
+          saveLocalSops();
         }
-        saveLocalSops();
+
+        closeModal("modal-sop-form");
+        renderAdmin();
+      } finally {
+        btnSaveSop.disabled = false;
+        btnSaveSop.textContent = "Simpan";
       }
-
-      closeModal("modal-sop-form");
-      renderAdmin();
     };
+
+    btnSaveSop.disabled = true;
+    btnSaveSop.textContent = "Menyimpan...";
 
     if (file) {
       const reader = new FileReader();
       reader.onload = () => saveRecord(file.name, reader.result);
+      reader.onerror = () => {
+        btnSaveSop.disabled = false;
+        btnSaveSop.textContent = "Simpan";
+        alert("Gagal membaca file yang dipilih.");
+      };
       reader.readAsDataURL(file);
     } else {
       saveRecord("", "");
