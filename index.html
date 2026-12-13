@@ -150,7 +150,6 @@
           <thead>
             <tr>
               <th>Urutan</th>
-              <th>Kode / Nomor</th>
               <th>Judul SOP</th>
               <th>Kategori</th>
               <th>Tanggal</th>
@@ -205,7 +204,6 @@
       </div>
       <div class="modal-body">
         <div class="detail-meta">
-          <div><strong>Nomor SOP:</strong> <span id="detail-code">-</span></div>
           <div><strong>Tanggal:</strong> <span id="detail-date">-</span></div>
           <div><strong>Nama File:</strong> <span id="detail-filename">-</span></div>
         </div>
@@ -214,8 +212,11 @@
           <p id="detail-description">-</p>
         </div>
         <div id="detail-file-preview" class="detail-file-box hidden">
-          <p id="detail-file-info"></p>
-          <a id="detail-download-link" class="btn btn-primary btn-sm" download>Unduh File</a>
+          <div class="detail-file-header">
+            <p id="detail-file-info"></p>
+            <a id="detail-download-link" class="btn btn-primary btn-sm" download>Unduh File</a>
+          </div>
+          <iframe id="detail-file-iframe" class="detail-iframe hidden" title="Preview Dokumen SOP"></iframe>
         </div>
       </div>
       <div class="modal-footer">
@@ -235,42 +236,40 @@
       <form id="form-sop" class="modal-body">
         <input type="hidden" id="sop-id" />
         <div class="form-group">
-          <label for="sop-title">Judul SOP *</label>
-          <input type="text" id="sop-title" required placeholder="Contoh: SOP Pengajuan Surat Tugas" />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="sop-category">Kategori *</label>
-            <select id="sop-category" required>
-              <option value="Umum">Umum</option>
-              <option value="Keuangan">Keuangan</option>
-              <option value="Perencanaan">Perencanaan</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="sop-code">Nomor / Kode SOP *</label>
-            <input type="text" id="sop-code" required placeholder="Contoh: SOP/UM/001" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="sop-date">Tanggal *</label>
-            <input type="date" id="sop-date" required />
-          </div>
-          <div class="form-group">
-            <label for="sop-file">Unggah File (PDF / Dokumen)</label>
-            <input type="file" id="sop-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt" />
-          </div>
+          <label for="sop-category">Kategori *</label>
+          <select id="sop-category" required>
+            <option value="Umum">Umum</option>
+            <option value="Keuangan">Keuangan</option>
+            <option value="Perencanaan">Perencanaan</option>
+          </select>
         </div>
         <div class="form-group">
-          <label for="sop-description">Ringkasan / Keterangan Prosedur *</label>
-          <textarea id="sop-description" rows="4" required placeholder="Tuliskan ringkasan atau langkah-langkah utama SOP..."></textarea>
+          <label for="sop-file">Unggah File (PDF / Dokumen) *</label>
+          <input type="file" id="sop-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt" />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="modal-sop-form">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL KONFIRMASI HAPUS (ADMIN) ================= -->
+  <div id="modal-delete-confirm" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-backdrop" data-close="modal-delete-confirm"></div>
+    <div class="modal-content modal-sm">
+      <div class="modal-header">
+        <h3 id="delete-modal-title">Konfirmasi Hapus</h3>
+        <button class="modal-close" type="button" data-close="modal-delete-confirm" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Yakin ingin menghapus file SOP <strong id="delete-sop-name"></strong>?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modal-delete-confirm">Batal</button>
+        <button id="btn-confirm-delete" type="button" class="btn btn-danger">Hapus</button>
+      </div>
     </div>
   </div>
 

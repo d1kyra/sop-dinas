@@ -104,12 +104,8 @@
   const formSop = document.getElementById("form-sop");
   const formModalTitle = document.getElementById("form-modal-title");
   const sopIdInput = document.getElementById("sop-id");
-  const sopTitleInput = document.getElementById("sop-title");
   const sopCategoryInput = document.getElementById("sop-category");
-  const sopCodeInput = document.getElementById("sop-code");
-  const sopDateInput = document.getElementById("sop-date");
   const sopFileInput = document.getElementById("sop-file");
-  const sopDescriptionInput = document.getElementById("sop-description");
 
   // ================= DATABASE (SUPABASE / LOCALSTORAGE FALLBACK) =================
   function mapFromDb(row) {
@@ -259,7 +255,6 @@
       card.innerHTML = `
         <div class="sop-card-top">
           <span class="badge">${escapeHtml(sop.category)}</span>
-          <span class="sop-code">${escapeHtml(sop.code)}</span>
         </div>
         <h3>${escapeHtml(sop.title)}</h3>
         <p>${escapeHtml(sop.description)}</p>
@@ -311,7 +306,6 @@
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>${globalIndex + 1}</td>
-        <td>${escapeHtml(sop.code)}</td>
         <td>
           <button type="button" class="sop-title-link" data-action="detail">${escapeHtml(sop.title)}</button>
         </td>
@@ -331,7 +325,7 @@
       tr.querySelector('[data-action="up"]').addEventListener("click", () => moveSop(globalIndex, -1));
       tr.querySelector('[data-action="down"]').addEventListener("click", () => moveSop(globalIndex, 1));
       tr.querySelector('[data-action="edit"]').addEventListener("click", () => openEditSop(sop));
-      tr.querySelector('[data-action="delete"]').addEventListener("click", () => deleteSop(sop.id));
+      tr.querySelector('[data-action="delete"]').addEventListener("click", () => deleteSop(sop));
 
       adminSopTbody.appendChild(tr);
     });
@@ -372,8 +366,20 @@
     renderAdmin();
   }
 
-  async function deleteSop(id) {
-    if (!confirm("Yakin ingin menghapus file SOP ini?")) return;
+  let pendingDeleteId = null;
+  const deleteSopName = document.getElementById("delete-sop-name");
+  const btnConfirmDelete = document.getElementById("btn-confirm-delete");
+
+  function deleteSop(sop) {
+    pendingDeleteId = sop.id;
+    deleteSopName.textContent = sop.title || "ini";
+    openModal("modal-delete-confirm");
+  }
+
+  btnConfirmDelete.addEventListener("click", async () => {
+    if (!pendingDeleteId) return;
+    const id = pendingDeleteId;
+    pendingDeleteId = null;
 
     if (supabaseClient) {
       const { error } = await supabaseClient.from("sops").delete().eq("id", id);
@@ -386,14 +392,14 @@
       sops = sops.filter((s) => s.id !== id);
       saveLocalSops();
     }
+    closeModal("modal-delete-confirm");
     renderAdmin();
-  }
+  });
 
   // ================= POP-UP DETAIL FILE SOP =================
   function openSopDetail(sop) {
     document.getElementById("detail-category").textContent = sop.category;
     document.getElementById("detail-title").textContent = sop.title;
-    document.getElementById("detail-code").textContent = sop.code;
     document.getElementById("detail-date").textContent = sop.date;
     document.getElementById("detail-filename").textContent = sop.fileName || "Tidak ada lampiran file";
     document.getElementById("detail-description").textContent = sop.description;
@@ -401,13 +407,30 @@
     const previewBox = document.getElementById("detail-file-preview");
     const fileInfo = document.getElementById("detail-file-info");
     const downloadLink = document.getElementById("detail-download-link");
+    const fileIframe = document.getElementById("detail-file-iframe");
 
     if (sop.fileDataUrl) {
       fileInfo.textContent = `Lampiran: ${sop.fileName}`;
       downloadLink.href = sop.fileDataUrl;
       downloadLink.setAttribute("download", sop.fileName || "dokumen-sop");
+
+      const isPreviewable =
+        sop.fileDataUrl.startsWith("data:application/pdf") ||
+        sop.fileDataUrl.startsWith("data:image/") ||
+        sop.fileDataUrl.startsWith("data:text/");
+
+      if (isPreviewable) {
+        fileIframe.src = sop.fileDataUrl;
+        fileIframe.classList.remove("hidden");
+      } else {
+        fileIframe.src = "";
+        fileIframe.classList.add("hidden");
+      }
+
       previewBox.classList.remove("hidden");
     } else {
+      fileIframe.src = "";
+      fileIframe.classList.add("hidden");
       previewBox.classList.add("hidden");
     }
 
@@ -419,19 +442,16 @@
     formModalTitle.textContent = "Tambah File SOP Baru";
     formSop.reset();
     sopIdInput.value = "";
-    sopDateInput.value = new Date().toISOString().split("T")[0];
+    sopFileInput.required = true;
     openModal("modal-sop-form");
   });
 
   function openEditSop(sop) {
     formModalTitle.textContent = "Edit File SOP";
     sopIdInput.value = sop.id;
-    sopTitleInput.value = sop.title;
     sopCategoryInput.value = sop.category;
-    sopCodeInput.value = sop.code;
-    sopDateInput.value = sop.date;
-    sopDescriptionInput.value = sop.description;
     sopFileInput.value = "";
+    sopFileInput.required = false;
     openModal("modal-sop-form");
   }
 
@@ -440,13 +460,25 @@
     const id = sopIdInput.value;
     const file = sopFileInput.files[0];
 
+    if (!id && !file) {
+      alert("Silakan pilih file SOP terlebih dahulu.");
+      return;
+    }
+
     const saveRecord = async (fileName, fileDataUrl) => {
+      const existing = id ? sops.find((s) => s.id === id) : null;
+      const finalFileName = fileName || (existing ? existing.fileName : "");
+      const baseTitle = finalFileName
+        ? finalFileName.replace(/\.[^/.]+$/, "")
+        : "Dokumen SOP";
+      const today = new Date().toISOString().split("T")[0];
+
       const payload = {
-        title: sopTitleInput.value.trim(),
+        title: baseTitle,
         category: sopCategoryInput.value,
-        code: sopCodeInput.value.trim(),
-        date: sopDateInput.value,
-        description: sopDescriptionInput.value.trim(),
+        code: existing ? existing.code : `SOP/${sopCategoryInput.value.slice(0, 3).toUpperCase()}/${String(sops.length + 1).padStart(3, "0")}`,
+        date: existing ? existing.date : today,
+        description: `Dokumen SOP: ${finalFileName || baseTitle}`,
       };
 
       if (supabaseClient) {
